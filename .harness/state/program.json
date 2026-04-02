@@ -6,7 +6,7 @@
   "service_type": "backend-api",
   "mode": "build",
   "version": "0.1.0-pre",
-  "current_phase": "intake",
+  "current_phase": "emit-milestones",
   "active_profiles": [
     "NanoClaw",
     "TinyClaw",

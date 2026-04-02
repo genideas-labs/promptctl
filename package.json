@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "bun run src/index.ts",
     "build": "tsc",
-    "test": "vitest"
+    "test": "vitest run"
   },
   "dependencies": {},
   "devDependencies": {
