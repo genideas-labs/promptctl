@@ -1,0 +1,30 @@
+{
+  "intent_id": "PROMPTCTL_REGISTRY_ENGINE",
+  "intent_summary": "The intent is to address the challenges caused by hardcoding Large Language Model (LLM) prompts directly in source code, which complicates their management, versioning, testing, and iterative tuning processes. The goal is to find a better way to handle prompt engineering within the software development lifecycle.",
+  "ambiguities": [
+    "The programming language, framework, or environment in use is not specified.",
+    "The scale of the application and the number of prompts involved is unclear.",
+    "It is not specified whether prompts are static text or parameterized/templates.",
+    "The requirements for non-technical stakeholders (e.g., product managers, linguists) to access or modify prompts are not mentioned.",
+    "Integration with CI/CD pipelines or existing configuration management is not described."
+  ],
+  "recommendation": "Externalize prompts to configuration files (e.g., YAML or JSON) and load them at runtime. This approach balances simplicity, maintainability, and enables version control via existing tools (e.g., Git). For more advanced needs (e.g., prompt analytics, A/B testing), consider a dedicated prompt management system or integrating a prompt engineering library. Start simple and iterate based on complexity and scale.",
+  "semantic_change": true,
+  "must_preserve": [
+    "prompt extraction from source code",
+    "prompt catalog/registry with versioning",
+    "prompt regression testing with fixtures/snapshots",
+    "health/reporting features",
+    "storage structure for prompts/fixtures/snapshots",
+    "CLI-based workflow"
+  ],
+  "non_goals": [
+    "LLM model implementation",
+    "non-CLI interfaces (e.g.",
+    "web UI)",
+    "prompt generation/creation (focus is on extraction/management)",
+    "integration with non-code sources"
+  ],
+  "source": "/home/wdshin/genideas-labs/promptctl/.harness/intake/intake-20260402-075910.md",
+  "created_at": "2026-04-02T07:59:26.922483+00:00"
+}

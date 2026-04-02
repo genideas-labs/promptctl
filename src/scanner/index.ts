@@ -157,8 +157,13 @@ function createPromptSourceKey(
   return `${relativeFilePath}\u0000${functionName ?? ""}\u0000${bindingName ?? ""}`;
 }
 
+function createLegacyPromptSourceKey(relativeFilePath: string, functionName: string | undefined): string {
+  return `${relativeFilePath}\u0000${functionName ?? ""}`;
+}
+
 function buildPromptIdAllocator(basePath: string, existingCatalog?: Catalog): (candidate: PromptCandidate) => string {
   const idsBySourceKey = new Map<string, string[]>();
+  const legacyIdsBySourceKey = new Map<string, string[]>();
   const usedIds = new Set<string>();
   let nextSequence = 1;
 
@@ -181,10 +186,24 @@ function buildPromptIdAllocator(basePath: string, existingCatalog?: Catalog): (c
         bucket.push(id);
       }
 
+      if (bindingName === undefined) {
+        const legacySourceKey = createLegacyPromptSourceKey(relativeFilePath, functionName);
+        const legacyBucket = legacyIdsBySourceKey.get(legacySourceKey);
+        if (legacyBucket === undefined) {
+          legacyIdsBySourceKey.set(legacySourceKey, [id]);
+        } else {
+          legacyBucket.push(id);
+        }
+      }
+
       usedIds.add(id);
     }
 
     for (const bucket of idsBySourceKey.values()) {
+      bucket.sort(compareText);
+    }
+
+    for (const bucket of legacyIdsBySourceKey.values()) {
       bucket.sort(compareText);
     }
   }
@@ -206,13 +225,25 @@ function buildPromptIdAllocator(basePath: string, existingCatalog?: Catalog): (c
     const functionName = normalizePromptAnchor(candidate.functionName);
     const bindingName = normalizePromptAnchor(candidate.bindingName);
     const sourceKey = createPromptSourceKey(relativeFilePath, functionName, bindingName);
-    const bucket = idsBySourceKey.get(sourceKey);
+    const exactBucket = idsBySourceKey.get(sourceKey);
 
-    if (bucket !== undefined) {
-      const existingId = bucket.shift();
+    if (exactBucket !== undefined) {
+      const existingId = exactBucket.shift();
       if (existingId !== undefined) {
         usedIds.add(existingId);
         return existingId;
+      }
+    }
+
+    if (bindingName !== undefined) {
+      const legacySourceKey = createLegacyPromptSourceKey(relativeFilePath, functionName);
+      const legacyBucket = legacyIdsBySourceKey.get(legacySourceKey);
+      if (legacyBucket !== undefined) {
+        const existingId = legacyBucket.shift();
+        if (existingId !== undefined) {
+          usedIds.add(existingId);
+          return existingId;
+        }
       }
     }
 

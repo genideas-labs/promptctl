@@ -1,0 +1,39 @@
+{
+  "goal_id": "G-004",
+  "title": "Registry Commands",
+  "description": "Implement prompt listing, detail lookup, tagging, and the CLI entrypoint wiring for registry commands.",
+  "fr_ids": [
+    "FR-005",
+    "FR-006",
+    "FR-009"
+  ],
+  "files_scope": [
+    "src/index.ts",
+    "src/registry/list.ts",
+    "src/registry/show.ts",
+    "src/registry/tag.ts"
+  ],
+  "test_files": [
+    "tests/registry.test.ts"
+  ],
+  "depends_on": [
+    "G-001",
+    "G-003",
+    "G-005"
+  ],
+  "acceptance_criteria": [
+    "The `list` command reads the catalog through the existing catalog storage layer and returns a JSON `list` envelope containing every registered prompt record currently present in the catalog.",
+    "Each item returned by `list` includes stable identifying fields sufficient to distinguish prompts, at minimum `id`, `name`, `version`, and `status`, and preserves prompt-specific metadata required by the registry output contract.",
+    "The `show` command resolves a prompt by identifier using the registry's matching rules and returns a JSON `detail` envelope for the matching record.",
+    "The `show` response includes the prompt's canonical content fields, including `template`, current `version`, `status`, `history`, and associated version entries.",
+    "The `show` command reports a not-found result for an unknown identifier without treating it as malformed catalog data or a storage failure.",
+    "The `tag` command can assign one or more registry tags from the supported set: `production`, `staging`, `experimental`, and `deprecated`.",
+    "The `tag` command persists tag changes through the existing catalog save path so that a subsequent `show` or `list` reflects the updated tag state.",
+    "Tag updates are normalized consistently with the catalog schema so duplicate or whitespace-variant tags do not produce duplicate stored values.",
+    "Registry commands wire through the CLI entrypoint so the supported subcommands are invokable from the main executable and produce the expected JSON output shape.",
+    "Unknown extension fields already present on prompt records and history entries are preserved after `tag` updates and catalog re-save operations."
+  ],
+  "fix_attempts": 0,
+  "interfaces": [],
+  "verified_at": "2026-04-02T09:22:38.020306+00:00"
+}

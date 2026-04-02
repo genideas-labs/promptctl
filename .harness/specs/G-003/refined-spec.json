@@ -1,0 +1,36 @@
+{
+  "goal_id": "G-003",
+  "title": "JSON Output Serialization",
+  "description": "Implement machine-readable JSON output for command and report responses.",
+  "fr_ids": [
+    "FR-015"
+  ],
+  "files_scope": [
+    "src/output/json.ts",
+    "src/output/serialize.ts"
+  ],
+  "test_files": [
+    "tests/output-json.test.ts"
+  ],
+  "depends_on": [
+    "G-001"
+  ],
+  "acceptance_criteria": [
+    "When JSON output is requested for list, detail, diff, test, or health commands, the command writes a single valid JSON value to stdout with no surrounding prose, tables, ANSI color codes, or markdown.",
+    "The emitted JSON parses successfully with a standard JSON parser without any preprocessing or cleanup.",
+    "For catalog-backed responses, the JSON payload is based on the normalized catalog/record shape returned by validation or scanning, not on pre-normalized aliases or text-only render formats.",
+    "JSON output preserves all data present in the underlying normalized objects, including optional fields and unknown extension fields that are part of the schema's open shape.",
+    "Record ordering in JSON output is deterministic and matches the canonical sort order already enforced by validation/storage.",
+    "Repeated runs over the same input produce byte-stable JSON structure except for fields that are expected to vary by runtime or input changes.",
+    "Lists in JSON output are deduplicated and normalized consistently with existing schema validation rules, including trimmed strings and normalized paths.",
+    "Detail output in JSON includes the full record payload for the selected item, including source metadata, history, status fields, and any additional metadata preserved by the catalog.",
+    "Diff output in JSON explicitly represents added, removed, and changed items in a machine-friendly structure that can be consumed without text parsing.",
+    "Test output in JSON includes a structured pass/fail summary and per-check results rather than a prose summary only.",
+    "Health output in JSON includes a structured status object with machine-readable fields for overall health and any detected problems.",
+    "If an operation fails before producing a payload, the command returns a non-zero exit code and does not emit partial JSON to stdout.",
+    "JSON serialization uses the same normalized identifiers and canonical field names that the rest of the catalog layer uses."
+  ],
+  "fix_attempts": 0,
+  "interfaces": [],
+  "verified_at": "2026-04-02T08:47:50.216970+00:00"
+}

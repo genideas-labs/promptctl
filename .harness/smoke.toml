@@ -1,0 +1,8 @@
+# Smoke tests — run during verify stage to catch runtime errors.
+# Edit these to match your project. Each [[check]] runs a shell command.
+# A non-zero exit code means failure.
+
+[[check]]
+name = "type-check"
+run = "npx tsc --noEmit"
+timeout = 60

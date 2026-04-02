@@ -1,0 +1,22 @@
+{
+  "milestone_id": "fr-009",
+  "title": "Implement a tagging system for prompts to label them as production, staging, experimental, or deprecated.",
+  "state": "draft-spec",
+  "phase": "",
+  "blocking": [],
+  "target_repos": [],
+  "acceptance_criteria": [],
+  "review_rounds": 0,
+  "convergence": {
+    "missing_acceptance_criteria": [],
+    "missing_tasks": [],
+    "blockers": [],
+    "unowned_changes": [],
+    "constitution_violations": [],
+    "open_aspect_gaps_blocking": [],
+    "consecutive_clean": 0
+  },
+  "input_fingerprint": {},
+  "created_at": "2026-04-02 07:59:39.577790+00:00",
+  "updated_at": "2026-04-02 07:59:39.577792+00:00"
+}

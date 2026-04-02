@@ -1,0 +1,43 @@
+{
+  "goal_id": "G-006",
+  "title": "Regression Testing",
+  "description": "Implement prompt regression execution, result classification, and baseline snapshot updates.",
+  "fr_ids": [
+    "FR-010",
+    "FR-011",
+    "FR-012"
+  ],
+  "files_scope": [
+    "src/testing/regression.ts",
+    "src/testing/snapshots.ts"
+  ],
+  "test_files": [
+    "tests/regression.test.ts"
+  ],
+  "depends_on": [
+    "G-001",
+    "G-003"
+  ],
+  "acceptance_criteria": [
+    "A regression case can be defined for one existing prompt identifier and must reference a fixed set of input fixtures plus a stored baseline snapshot.",
+    "Regression execution must evaluate the prompt against the provided fixtures and produce exactly one status per case: `PASS`, `DRIFT`, or `FAIL`.",
+    "`PASS` is returned only when the actual output is equivalent to the stored snapshot under the defined comparison rules.",
+    "`DRIFT` is returned when execution completes successfully but the actual output does not match the stored snapshot.",
+    "`FAIL` is returned when execution cannot produce a comparable result because of an execution, validation, serialization, or persistence error.",
+    "Regression results must include enough detail to identify the prompt, fixture set, snapshot source, and the actual-versus-expected mismatch when drift occurs.",
+    "Updating a baseline snapshot is allowed only after a successful run and must persist the new snapshot to the correct regression record.",
+    "A `FAIL` result must never modify the stored baseline snapshot or any other persisted regression metadata.",
+    "Regression metadata stored in the catalog must survive catalog validation and save/load round trips without loss of the baseline snapshot or status fields.",
+    "Result output must remain JSON-serializable and conform to the existing test response shape, including summary counts that match the individual case statuses.",
+    "The regression runner must be deterministic for identical prompt content, fixtures, and snapshot data, assuming the prompt execution backend returns the same output.",
+    "If multiple fixtures are provided, each fixture set must be evaluated independently and contribute to the aggregate pass/fail/drift summary."
+  ],
+  "fix_attempts": 0,
+  "interfaces": [
+    {
+      "file": "src/testing/snapshots.ts",
+      "signature": "class RegressionSnapshotValidationError extends TypeError {"
+    }
+  ],
+  "verified_at": "2026-04-02T09:56:39.093499+00:00"
+}

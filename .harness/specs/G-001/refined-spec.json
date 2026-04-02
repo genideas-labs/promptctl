@@ -1,0 +1,37 @@
+{
+  "goal_id": "G-001",
+  "title": "Catalog Storage Foundation",
+  "description": "Implement the catalog data model and JSON persistence layer for stored prompt records.",
+  "fr_ids": [
+    "FR-004"
+  ],
+  "files_scope": [
+    "src/catalog/schema.ts",
+    "src/catalog/storage.ts"
+  ],
+  "test_files": [
+    "tests/catalog.test.ts"
+  ],
+  "depends_on": [],
+  "acceptance_criteria": [
+    "The catalog persistence layer can save a catalog to `.promptctl/catalog.json` and load it back as valid JSON without data loss for supported fields.",
+    "Saving a catalog creates the `.promptctl/` directory if it does not exist.",
+    "Loading a missing catalog file returns an empty/default catalog rather than failing.",
+    "The persisted catalog includes every discovered prompt record from the current repository scan.",
+    "A saved catalog round-trips deterministically: loading and then re-saving produces equivalent prompt data for the same input set.",
+    "Prompt records preserve required fields including `id`, `name`, `version`, `source`, `template text`, and `variables`.",
+    "Variable placeholders are preserved and detected consistently for `{variable}`, `${variable}`, and `{{variable}}` forms.",
+    "Catalog serialization is stable across repeated runs by using deterministic record ordering and consistent JSON formatting.",
+    "Catalog validation rejects malformed records before writing them to disk.",
+    "The catalog store exposes load, save, and validate behavior through the chosen module namespace consistently used by the implementation.",
+    "Persisted records remain compatible with future extensions for tags, history, and regression state without breaking existing loads."
+  ],
+  "fix_attempts": 1,
+  "interfaces": [
+    {
+      "file": "src/catalog/schema.ts",
+      "signature": "class CatalogValidationError extends Error {"
+    }
+  ],
+  "verified_at": "2026-04-02T08:17:00.189870+00:00"
+}

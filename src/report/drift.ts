@@ -13,11 +13,22 @@ export interface DriftReportInput {
 
 export type DriftIssueCode = "CONTENT_CHANGED" | "LOCATION_CHANGED" | "FUNCTION_CHANGED" | "SOURCE_CHANGED";
 
-export type DriftField = "name" | "template" | "variables" | "source.file" | "source.line" | "source.functionName";
+export type DriftField =
+  | "name"
+  | "template"
+  | "variables"
+  | "source.file"
+  | "source.line"
+  | "source.functionName"
+  | "source.bindingName";
 
 export interface DriftRecord extends PromptRecord {
   sourceKey: string;
 }
+
+type PromptSourceWithBindingName = PromptSource & {
+  bindingName?: string;
+};
 
 export interface DriftChangeIssue extends JsonDiffChange<DriftRecord> {
   code: DriftIssueCode;
@@ -61,6 +72,15 @@ function compareVariableLists(left: ReadonlyArray<string>, right: ReadonlyArray<
   return compareText(left.join("\u0000"), right.join("\u0000"));
 }
 
+function normalizeSourceAnchor(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function normalizeVariables(variables: ReadonlyArray<string>): string[] {
   const seen = new Set<string>();
   const normalized: string[] = [];
@@ -82,7 +102,11 @@ function normalizeVariables(variables: ReadonlyArray<string>): string[] {
 }
 
 function createExactSourceKey(source: PromptSource): string {
-  return `${source.file}\u0000${source.line}\u0000${source.functionName ?? ""}`;
+  const sourceWithBindingName = source as PromptSourceWithBindingName;
+
+  return `${source.file}\u0000${source.line}\u0000${normalizeSourceAnchor(source.functionName) ?? ""}\u0000${
+    normalizeSourceAnchor(sourceWithBindingName.bindingName) ?? ""
+  }`;
 }
 
 function createLocationKey(source: PromptSource): string {
@@ -98,11 +122,18 @@ function createContentKey(record: PromptRecord): string {
 }
 
 function formatSourceLocation(source: PromptSource): string {
-  if (source.functionName === undefined || source.functionName.length === 0) {
-    return `${source.file}:${source.line}`;
+  const parts = [source.file, String(source.line)];
+  const functionName = normalizeSourceAnchor(source.functionName);
+  if (functionName !== undefined) {
+    parts.push(functionName);
   }
 
-  return `${source.file}:${source.line}:${source.functionName}`;
+  const bindingName = normalizeSourceAnchor((source as PromptSourceWithBindingName).bindingName);
+  if (bindingName !== undefined) {
+    parts.push(bindingName);
+  }
+
+  return parts.join(":");
 }
 
 function annotateRecord(record: PromptRecord): DriftRecord {
@@ -123,13 +154,17 @@ function compareDriftRecords(left: DriftRecord, right: DriftRecord): number {
 }
 
 function compareComparableRecords(left: PromptRecord, right: PromptRecord): boolean {
+  const leftSource = left.source as PromptSourceWithBindingName;
+  const rightSource = right.source as PromptSourceWithBindingName;
+
   return (
     left.name === right.name &&
     left.template === right.template &&
     compareVariableLists(normalizeVariables(left.variables), normalizeVariables(right.variables)) === 0 &&
     left.source.file === right.source.file &&
     left.source.line === right.source.line &&
-    (left.source.functionName ?? "") === (right.source.functionName ?? "")
+    normalizeSourceAnchor(leftSource.functionName) === normalizeSourceAnchor(rightSource.functionName) &&
+    normalizeSourceAnchor(leftSource.bindingName) === normalizeSourceAnchor(rightSource.bindingName)
   );
 }
 
@@ -281,6 +316,8 @@ function normalizeComparableRecord(record: PromptRecord): DriftRecord {
 
 function compareChangedFields(sourceRecord: PromptRecord, catalogRecord: PromptRecord): DriftField[] {
   const fieldsChanged: DriftField[] = [];
+  const sourceSource = sourceRecord.source as PromptSourceWithBindingName;
+  const catalogSource = catalogRecord.source as PromptSourceWithBindingName;
 
   if (sourceRecord.name !== catalogRecord.name) {
     fieldsChanged.push("name");
@@ -302,8 +339,12 @@ function compareChangedFields(sourceRecord: PromptRecord, catalogRecord: PromptR
     fieldsChanged.push("source.line");
   }
 
-  if ((sourceRecord.source.functionName ?? "") !== (catalogRecord.source.functionName ?? "")) {
+  if (normalizeSourceAnchor(sourceSource.functionName) !== normalizeSourceAnchor(catalogSource.functionName)) {
     fieldsChanged.push("source.functionName");
+  }
+
+  if (normalizeSourceAnchor(sourceSource.bindingName) !== normalizeSourceAnchor(catalogSource.bindingName)) {
+    fieldsChanged.push("source.bindingName");
   }
 
   return fieldsChanged;

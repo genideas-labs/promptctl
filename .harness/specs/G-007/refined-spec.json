@@ -1,0 +1,41 @@
+{
+  "goal_id": "G-007",
+  "title": "Health and Drift Reports",
+  "description": "Implement health reporting and source-to-catalog drift detection.",
+  "fr_ids": [
+    "FR-013",
+    "FR-014"
+  ],
+  "files_scope": [
+    "src/report/drift.ts",
+    "src/report/health.ts"
+  ],
+  "test_files": [
+    "tests/report.test.ts"
+  ],
+  "depends_on": [
+    "G-001",
+    "G-002",
+    "G-003",
+    "G-005",
+    "G-006"
+  ],
+  "acceptance_criteria": [
+    "The health report is emitted as a JSON-safe health payload with `kind: \"health\"` and a `payload` object containing `status` and `problems[]`, plus any additional health fields required by the report.",
+    "The health report includes `totalPromptCount`, a version distribution summary, a recent-changes summary derived from prompt history/version metadata, and a coverage metric field or fields with a clearly defined source.",
+    "The total prompt count is computed from the normalized catalog records, not from raw or duplicated source candidates.",
+    "The version distribution groups prompts by current version in the catalog and is deterministic across repeated runs on the same input.",
+    "Recent changes are based on persisted history/version ordering and include only the most recent changes within the configured or documented window.",
+    "Coverage metrics are reported as numeric JSON-safe values and remain omitted or marked unavailable when no coverage source exists, rather than causing report generation to fail.",
+    "Drift detection compares normalized source records against the catalog using canonical source identity (`source.file`, `source.line`, and optional `source.functionName`) and normalized content, not prompt ID alone.",
+    "A drift issue is reported when a source prompt has changed in a way that is not reflected in the catalog, including content changes, location changes, or source additions/removals that affect catalog sync.",
+    "No drift issue is reported when normalized source records and catalog entries are equivalent after normalization and sorting.",
+    "Each drift issue includes enough location detail to identify the affected prompt or source location, at minimum file path and line number, and function name when available.",
+    "Drift output is JSON-safe and serializable, with no functions, circular references, sparse arrays, or non-finite numbers.",
+    "When multiple source candidates map to the same prompt identity, drift detection deduplicates them consistently and reports a single actionable issue per affected location.",
+    "The report remains stable when catalog records are reordered, because comparisons are performed on normalized data rather than raw array order."
+  ],
+  "fix_attempts": 0,
+  "interfaces": [],
+  "verified_at": "2026-04-02T10:31:43.634326+00:00"
+}

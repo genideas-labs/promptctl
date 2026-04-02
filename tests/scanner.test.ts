@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEmptyCatalog } from "../src/catalog/schema.js";
+import { createEmptyCatalog, validateCatalog } from "../src/catalog/schema.js";
 import { scanPromptSources } from "../src/scanner/index.js";
 
 const tempRoots = new Set<string>();
@@ -241,6 +241,46 @@ describe("scanPromptSources", () => {
       },
       template: "Hello {name} and {date}",
       variables: ["name", "date"],
+    });
+  });
+
+  it("reuses legacy prompt ids when the catalog entry predates binding-name tracking", async () => {
+    const rootDirectory = await makeTempDir();
+
+    await writeFixture(
+      rootDirectory,
+      "legacy.ts",
+      'export const systemPrompt = "Hello {name}";',
+    );
+
+    const legacyCatalog = validateCatalog({
+      version: 1,
+      records: [
+        {
+          id: "P-001",
+          name: "systemPrompt",
+          version: "v1",
+          source: {
+            file: "legacy.ts",
+            line: 1,
+          },
+          template: "Hello {name}",
+          variables: ["name"],
+        },
+      ],
+    });
+
+    const rescanned = await scanPromptSources(rootDirectory, { existingCatalog: legacyCatalog });
+
+    expect(rescanned.records).toHaveLength(1);
+    expect(rescanned.records[0]).toMatchObject({
+      id: "P-001",
+      source: {
+        file: "legacy.ts",
+        line: 1,
+        bindingName: "systemPrompt",
+      },
+      template: "Hello {name}",
     });
   });
 

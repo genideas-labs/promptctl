@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-04-02T08:15:59.169430+00:00",
+  "goal_id": "G-001",
+  "attempt": 1,
+  "hypothesis": "{\"root_cause\":\"The `npm test` script runs `vitest` in watch mode instead of one-shot mode, so the process never exits and the command times out after 300 seconds.\",\"hypothesis\":\"The test harness is invoking the script in a non-CI environment where Vitest does not auto-switch to run-once behavior, so it stays alive waiting for file changes rather than finishing the suite.\",\"fix_strategy\":\"Change the test script to use `vitest run` (or pass `--run` explicitly) for CI/test execution, and keep a separate watch script for local development if needed.\",\"affected_files\":[\"package.json\"],\"confidence\":\"high\"}"
+}

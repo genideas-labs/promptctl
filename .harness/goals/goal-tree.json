@@ -1,0 +1,279 @@
+{
+  "schema_version": "1.0",
+  "root_description": "TypeScript CLI for extracting hardcoded prompts, cataloging them, managing versions, running regressions, and generating reports.",
+  "goals": {
+    "G-001": {
+      "goal_id": "G-001",
+      "title": "Catalog Storage Foundation",
+      "description": "Implement the catalog data model and JSON persistence layer for stored prompt records.",
+      "depends_on": [],
+      "acceptance_criteria": [
+        "The catalog persistence layer can save a catalog to `.promptctl/catalog.json` and load it back as valid JSON without data loss for supported fields.",
+        "Saving a catalog creates the `.promptctl/` directory if it does not exist.",
+        "Loading a missing catalog file returns an empty/default catalog rather than failing.",
+        "The persisted catalog includes every discovered prompt record from the current repository scan.",
+        "A saved catalog round-trips deterministically: loading and then re-saving produces equivalent prompt data for the same input set.",
+        "Prompt records preserve required fields including `id`, `name`, `version`, `source`, `template text`, and `variables`.",
+        "Variable placeholders are preserved and detected consistently for `{variable}`, `${variable}`, and `{{variable}}` forms.",
+        "Catalog serialization is stable across repeated runs by using deterministic record ordering and consistent JSON formatting.",
+        "Catalog validation rejects malformed records before writing them to disk.",
+        "The catalog store exposes load, save, and validate behavior through the chosen module namespace consistently used by the implementation.",
+        "Persisted records remain compatible with future extensions for tags, history, and regression state without breaking existing loads."
+      ],
+      "files_scope": [
+        "src/catalog/schema.ts",
+        "src/catalog/storage.ts"
+      ],
+      "test_files": [
+        "tests/catalog.test.ts"
+      ],
+      "state": "verified",
+      "fix_attempts": 1,
+      "fr_ids": [
+        "FR-004"
+      ],
+      "priority": 0,
+      "carry_over_from": "",
+      "new_files": []
+    },
+    "G-002": {
+      "goal_id": "G-002",
+      "title": "Source Prompt Extraction",
+      "description": "Implement source scanning for Python and TypeScript/JavaScript prompts, including metadata assignment and variable-slot detection.",
+      "depends_on": [
+        "G-001"
+      ],
+      "acceptance_criteria": [
+        "The scanner accepts a root path and scans only Python and TypeScript/JavaScript source files within that path.",
+        "The scanner detects hardcoded prompt text embedded in Python and TypeScript/JavaScript source code, including multiline strings and template literals used as prompts.",
+        "Each detected prompt is emitted as a prompt record with a unique stable identifier, a non-empty name, the source file path, the starting line number of the prompt, and the enclosing function name when one can be determined.",
+        "Prompt records include the original prompt template text exactly as found in source, preserving internal whitespace and line breaks.",
+        "Prompt records include a variables array derived from the prompt text, deduplicated and ordered, for all detected placeholder forms: `{variable}`, `${variable}`, and `{{variable}}`.",
+        "Records are not emitted for source files that contain no prompt-like hardcoded text.",
+        "Records are not emitted for dynamic prompt values that cannot be resolved from literals or static string templates.",
+        "When the same prompt source is discovered more than once, the scanner does not create duplicate records for the same file/line/template combination.",
+        "The scanner output is deterministic for the same input tree and language filter.",
+        "The scanner handles both files with and without function context, setting functionName only when it can be inferred reliably.",
+        "The scanner respects an optional language filter so that scanning can be limited to Python or to TypeScript/JavaScript."
+      ],
+      "files_scope": [
+        "src/scanner/index.ts",
+        "src/scanner/python.ts",
+        "src/scanner/javascript.ts"
+      ],
+      "test_files": [
+        "tests/scanner.test.ts"
+      ],
+      "state": "verified",
+      "fix_attempts": 0,
+      "fr_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003"
+      ],
+      "priority": 1,
+      "carry_over_from": "",
+      "new_files": []
+    },
+    "G-003": {
+      "goal_id": "G-003",
+      "title": "JSON Output Serialization",
+      "description": "Implement machine-readable JSON output for command and report responses.",
+      "depends_on": [
+        "G-001"
+      ],
+      "acceptance_criteria": [
+        "When JSON output is requested for list, detail, diff, test, or health commands, the command writes a single valid JSON value to stdout with no surrounding prose, tables, ANSI color codes, or markdown.",
+        "The emitted JSON parses successfully with a standard JSON parser without any preprocessing or cleanup.",
+        "For catalog-backed responses, the JSON payload is based on the normalized catalog/record shape returned by validation or scanning, not on pre-normalized aliases or text-only render formats.",
+        "JSON output preserves all data present in the underlying normalized objects, including optional fields and unknown extension fields that are part of the schema's open shape.",
+        "Record ordering in JSON output is deterministic and matches the canonical sort order already enforced by validation/storage.",
+        "Repeated runs over the same input produce byte-stable JSON structure except for fields that are expected to vary by runtime or input changes.",
+        "Lists in JSON output are deduplicated and normalized consistently with existing schema validation rules, including trimmed strings and normalized paths.",
+        "Detail output in JSON includes the full record payload for the selected item, including source metadata, history, status fields, and any additional metadata preserved by the catalog.",
+        "Diff output in JSON explicitly represents added, removed, and changed items in a machine-friendly structure that can be consumed without text parsing.",
+        "Test output in JSON includes a structured pass/fail summary and per-check results rather than a prose summary only.",
+        "Health output in JSON includes a structured status object with machine-readable fields for overall health and any detected problems.",
+        "If an operation fails before producing a payload, the command returns a non-zero exit code and does not emit partial JSON to stdout.",
+        "JSON serialization uses the same normalized identifiers and canonical field names that the rest of the catalog layer uses."
+      ],
+      "files_scope": [
+        "src/output/json.ts",
+        "src/output/serialize.ts"
+      ],
+      "test_files": [
+        "tests/output-json.test.ts"
+      ],
+      "state": "verified",
+      "fix_attempts": 0,
+      "fr_ids": [
+        "FR-015"
+      ],
+      "priority": 2,
+      "carry_over_from": "",
+      "new_files": []
+    },
+    "G-004": {
+      "goal_id": "G-004",
+      "title": "Registry Commands",
+      "description": "Implement prompt listing, detail lookup, tagging, and the CLI entrypoint wiring for registry commands.",
+      "depends_on": [
+        "G-001",
+        "G-003",
+        "G-005"
+      ],
+      "acceptance_criteria": [
+        "The `list` command reads the catalog through the existing catalog storage layer and returns a JSON `list` envelope containing every registered prompt record currently present in the catalog.",
+        "Each item returned by `list` includes stable identifying fields sufficient to distinguish prompts, at minimum `id`, `name`, `version`, and `status`, and preserves prompt-specific metadata required by the registry output contract.",
+        "The `show` command resolves a prompt by identifier using the registry's matching rules and returns a JSON `detail` envelope for the matching record.",
+        "The `show` response includes the prompt's canonical content fields, including `template`, current `version`, `status`, `history`, and associated version entries.",
+        "The `show` command reports a not-found result for an unknown identifier without treating it as malformed catalog data or a storage failure.",
+        "The `tag` command can assign one or more registry tags from the supported set: `production`, `staging`, `experimental`, and `deprecated`.",
+        "The `tag` command persists tag changes through the existing catalog save path so that a subsequent `show` or `list` reflects the updated tag state.",
+        "Tag updates are normalized consistently with the catalog schema so duplicate or whitespace-variant tags do not produce duplicate stored values.",
+        "Registry commands wire through the CLI entrypoint so the supported subcommands are invokable from the main executable and produce the expected JSON output shape.",
+        "Unknown extension fields already present on prompt records and history entries are preserved after `tag` updates and catalog re-save operations."
+      ],
+      "files_scope": [
+        "src/index.ts",
+        "src/registry/list.ts",
+        "src/registry/show.ts",
+        "src/registry/tag.ts"
+      ],
+      "test_files": [
+        "tests/registry.test.ts"
+      ],
+      "state": "verified",
+      "fix_attempts": 0,
+      "fr_ids": [
+        "FR-005",
+        "FR-006",
+        "FR-009"
+      ],
+      "priority": 4,
+      "carry_over_from": "",
+      "new_files": []
+    },
+    "G-005": {
+      "goal_id": "G-005",
+      "title": "Versioning and Diff",
+      "description": "Implement prompt editing version history and diff generation between prompt versions.",
+      "depends_on": [
+        "G-001"
+      ],
+      "acceptance_criteria": [
+        "When a prompt is edited, a new current version is created and the previous current version is appended to that prompt's history without being overwritten.",
+        "The prompt's history preserves all prior versions in chronological order and includes the version identifier, template, variables, and any recorded change metadata for each entry.",
+        "After an edit, exactly one version is marked as current for the prompt, and it reflects the latest template and variables.",
+        "Editing a prompt does not alter the stored content of earlier versions except to record that they are historical entries.",
+        "Version history survives a load/save round trip through catalog storage and validation.",
+        "A diff can be generated between the current prompt version and any prior version in the prompt's history.",
+        "The diff report explicitly classifies changes as added, removed, or modified content.",
+        "The diff report includes enough version metadata to identify both the compared current version and the selected prior version.",
+        "Diff output is JSON-safe and uses canonical prompt fields only, not input aliases such as `templateText`.",
+        "Comparing a version against itself returns an empty diff result rather than reporting false changes.",
+        "Validation and serialization preserve unknown extension fields on prompt records and version history entries.",
+        "Prompt version ordering remains deterministic after validation and storage round trips."
+      ],
+      "files_scope": [
+        "src/versioning/history.ts",
+        "src/versioning/diff.ts"
+      ],
+      "test_files": [
+        "tests/versioning.test.ts"
+      ],
+      "state": "verified",
+      "fix_attempts": 0,
+      "fr_ids": [
+        "FR-007",
+        "FR-008"
+      ],
+      "priority": 3,
+      "carry_over_from": "",
+      "new_files": []
+    },
+    "G-006": {
+      "goal_id": "G-006",
+      "title": "Regression Testing",
+      "description": "Implement prompt regression execution, result classification, and baseline snapshot updates.",
+      "depends_on": [
+        "G-001",
+        "G-003"
+      ],
+      "acceptance_criteria": [
+        "A regression case can be defined for one existing prompt identifier and must reference a fixed set of input fixtures plus a stored baseline snapshot.",
+        "Regression execution must evaluate the prompt against the provided fixtures and produce exactly one status per case: `PASS`, `DRIFT`, or `FAIL`.",
+        "`PASS` is returned only when the actual output is equivalent to the stored snapshot under the defined comparison rules.",
+        "`DRIFT` is returned when execution completes successfully but the actual output does not match the stored snapshot.",
+        "`FAIL` is returned when execution cannot produce a comparable result because of an execution, validation, serialization, or persistence error.",
+        "Regression results must include enough detail to identify the prompt, fixture set, snapshot source, and the actual-versus-expected mismatch when drift occurs.",
+        "Updating a baseline snapshot is allowed only after a successful run and must persist the new snapshot to the correct regression record.",
+        "A `FAIL` result must never modify the stored baseline snapshot or any other persisted regression metadata.",
+        "Regression metadata stored in the catalog must survive catalog validation and save/load round trips without loss of the baseline snapshot or status fields.",
+        "Result output must remain JSON-serializable and conform to the existing test response shape, including summary counts that match the individual case statuses.",
+        "The regression runner must be deterministic for identical prompt content, fixtures, and snapshot data, assuming the prompt execution backend returns the same output.",
+        "If multiple fixtures are provided, each fixture set must be evaluated independently and contribute to the aggregate pass/fail/drift summary."
+      ],
+      "files_scope": [
+        "src/testing/regression.ts",
+        "src/testing/snapshots.ts"
+      ],
+      "test_files": [
+        "tests/regression.test.ts"
+      ],
+      "state": "verified",
+      "fix_attempts": 0,
+      "fr_ids": [
+        "FR-010",
+        "FR-011",
+        "FR-012"
+      ],
+      "priority": 5,
+      "carry_over_from": "",
+      "new_files": []
+    },
+    "G-007": {
+      "goal_id": "G-007",
+      "title": "Health and Drift Reports",
+      "description": "Implement health reporting and source-to-catalog drift detection.",
+      "depends_on": [
+        "G-001",
+        "G-002",
+        "G-003",
+        "G-005",
+        "G-006"
+      ],
+      "acceptance_criteria": [
+        "The health report is emitted as a JSON-safe health payload with `kind: \"health\"` and a `payload` object containing `status` and `problems[]`, plus any additional health fields required by the report.",
+        "The health report includes `totalPromptCount`, a version distribution summary, a recent-changes summary derived from prompt history/version metadata, and a coverage metric field or fields with a clearly defined source.",
+        "The total prompt count is computed from the normalized catalog records, not from raw or duplicated source candidates.",
+        "The version distribution groups prompts by current version in the catalog and is deterministic across repeated runs on the same input.",
+        "Recent changes are based on persisted history/version ordering and include only the most recent changes within the configured or documented window.",
+        "Coverage metrics are reported as numeric JSON-safe values and remain omitted or marked unavailable when no coverage source exists, rather than causing report generation to fail.",
+        "Drift detection compares normalized source records against the catalog using canonical source identity (`source.file`, `source.line`, and optional `source.functionName`) and normalized content, not prompt ID alone.",
+        "A drift issue is reported when a source prompt has changed in a way that is not reflected in the catalog, including content changes, location changes, or source additions/removals that affect catalog sync.",
+        "No drift issue is reported when normalized source records and catalog entries are equivalent after normalization and sorting.",
+        "Each drift issue includes enough location detail to identify the affected prompt or source location, at minimum file path and line number, and function name when available.",
+        "Drift output is JSON-safe and serializable, with no functions, circular references, sparse arrays, or non-finite numbers.",
+        "When multiple source candidates map to the same prompt identity, drift detection deduplicates them consistently and reports a single actionable issue per affected location.",
+        "The report remains stable when catalog records are reordered, because comparisons are performed on normalized data rather than raw array order."
+      ],
+      "files_scope": [
+        "src/report/drift.ts",
+        "src/report/health.ts"
+      ],
+      "test_files": [
+        "tests/report.test.ts"
+      ],
+      "state": "verified",
+      "fix_attempts": 0,
+      "fr_ids": [
+        "FR-013",
+        "FR-014"
+      ],
+      "priority": 6,
+      "carry_over_from": "",
+      "new_files": []
+    }
+  }
+}

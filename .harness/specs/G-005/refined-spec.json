@@ -1,0 +1,36 @@
+{
+  "goal_id": "G-005",
+  "title": "Versioning and Diff",
+  "description": "Implement prompt editing version history and diff generation between prompt versions.",
+  "fr_ids": [
+    "FR-007",
+    "FR-008"
+  ],
+  "files_scope": [
+    "src/versioning/history.ts",
+    "src/versioning/diff.ts"
+  ],
+  "test_files": [
+    "tests/versioning.test.ts"
+  ],
+  "depends_on": [
+    "G-001"
+  ],
+  "acceptance_criteria": [
+    "When a prompt is edited, a new current version is created and the previous current version is appended to that prompt's history without being overwritten.",
+    "The prompt's history preserves all prior versions in chronological order and includes the version identifier, template, variables, and any recorded change metadata for each entry.",
+    "After an edit, exactly one version is marked as current for the prompt, and it reflects the latest template and variables.",
+    "Editing a prompt does not alter the stored content of earlier versions except to record that they are historical entries.",
+    "Version history survives a load/save round trip through catalog storage and validation.",
+    "A diff can be generated between the current prompt version and any prior version in the prompt's history.",
+    "The diff report explicitly classifies changes as added, removed, or modified content.",
+    "The diff report includes enough version metadata to identify both the compared current version and the selected prior version.",
+    "Diff output is JSON-safe and uses canonical prompt fields only, not input aliases such as `templateText`.",
+    "Comparing a version against itself returns an empty diff result rather than reporting false changes.",
+    "Validation and serialization preserve unknown extension fields on prompt records and version history entries.",
+    "Prompt version ordering remains deterministic after validation and storage round trips."
+  ],
+  "fix_attempts": 0,
+  "interfaces": [],
+  "verified_at": "2026-04-02T09:15:44.589462+00:00"
+}

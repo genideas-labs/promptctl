@@ -362,6 +362,42 @@ describe("drift reports", () => {
     });
   });
 
+  it("treats binding-name variants as distinct source identities", () => {
+    const catalog = validateCatalog({
+      version: 1,
+      records: [
+        {
+          id: "P-010-A",
+          name: "Binding Prompt",
+          version: "v1",
+          source: {
+            file: "src/prompts/binding.ts",
+            line: 6,
+            functionName: "renderBinding",
+            bindingName: "systemPrompt",
+          },
+          template: "Hello {name}",
+          variables: ["name"],
+        },
+        {
+          id: "P-010-B",
+          name: "Binding Prompt Copy",
+          version: "v1",
+          source: {
+            file: "src/prompts/binding.ts",
+            line: 6,
+            functionName: "renderBinding",
+            bindingName: "assistantPrompt",
+          },
+          template: "Hello {name}",
+          variables: ["name"],
+        },
+      ],
+    });
+
+    expect(indexBySourceIdentity(catalog.records).size).toBe(2);
+  });
+
   it("reports content drift at the same source location", () => {
     const sourceCatalog = validateCatalog({
       version: 1,
@@ -435,6 +471,88 @@ describe("drift reports", () => {
         template: "Hello {name} and {date}",
         variables: ["name", "date"],
       },
+    });
+  });
+
+  it("reports binding-name drift as a source change", () => {
+    const sourceCatalog = validateCatalog({
+      version: 1,
+      records: [
+        {
+          id: "P-500",
+          name: "Binding Prompt",
+          version: "v1",
+          source: {
+            file: "src/prompts/binding.ts",
+            line: 6,
+            functionName: "renderBinding",
+            bindingName: "systemPrompt",
+          },
+          template: "Hello {name}",
+          variables: ["name"],
+        },
+      ],
+    });
+
+    const catalog = validateCatalog({
+      version: 1,
+      records: [
+        {
+          id: "P-500",
+          name: "Binding Prompt",
+          version: "v1",
+          source: {
+            file: "src/prompts/binding.ts",
+            line: 6,
+            functionName: "renderBinding",
+            bindingName: "assistantPrompt",
+          },
+          template: "Hello {name}",
+          variables: ["name"],
+        },
+      ],
+    });
+
+    const directIssue = compareSourceRecord(sourceCatalog.records[0], catalog.records[0]);
+    expect(directIssue).toMatchObject({
+      code: "SOURCE_CHANGED",
+      source: {
+        file: "src/prompts/binding.ts",
+        line: 6,
+        functionName: "renderBinding",
+        bindingName: "systemPrompt",
+      },
+      fieldsChanged: ["source.bindingName"],
+    });
+
+    const report = buildDriftReport({ sourceCatalog, catalog });
+    const parsed = parseResponse(report);
+
+    expect(parsed.payload.added).toEqual([]);
+    expect(parsed.payload.removed).toEqual([]);
+    expect(parsed.payload.changed).toHaveLength(1);
+    expect(parsed.payload.changed[0]).toMatchObject({
+      id: "src/prompts/binding.ts:6:renderBinding:systemPrompt",
+      code: "SOURCE_CHANGED",
+      source: {
+        file: "src/prompts/binding.ts",
+        line: 6,
+        functionName: "renderBinding",
+        bindingName: "systemPrompt",
+      },
+      fieldsChanged: ["source.bindingName"],
+      before: {
+        sourceKey: "src/prompts/binding.ts:6:renderBinding:assistantPrompt",
+      },
+      after: {
+        sourceKey: "src/prompts/binding.ts:6:renderBinding:systemPrompt",
+      },
+    });
+    expect(parsed.payload.summary).toMatchObject({
+      matchedPromptCount: 1,
+      changedPromptCount: 1,
+      addedPromptCount: 0,
+      removedPromptCount: 0,
     });
   });
 

@@ -1,0 +1,17 @@
+{
+  "milestone_id": "G-006",
+  "stage": "aop-check",
+  "timestamp": "2026-04-02T09:56:39.075974+00:00",
+  "aspects_run": [
+    "security",
+    "clean-arch",
+    "observability",
+    "test-quality",
+    "resilience",
+    "api-contract",
+    "performance"
+  ],
+  "total_gaps": 0,
+  "blocking_gaps": 0,
+  "gaps": []
+}

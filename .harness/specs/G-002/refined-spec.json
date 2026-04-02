@@ -1,0 +1,37 @@
+{
+  "goal_id": "G-002",
+  "title": "Source Prompt Extraction",
+  "description": "Implement source scanning for Python and TypeScript/JavaScript prompts, including metadata assignment and variable-slot detection.",
+  "fr_ids": [
+    "FR-001",
+    "FR-002",
+    "FR-003"
+  ],
+  "files_scope": [
+    "src/scanner/index.ts",
+    "src/scanner/python.ts",
+    "src/scanner/javascript.ts"
+  ],
+  "test_files": [
+    "tests/scanner.test.ts"
+  ],
+  "depends_on": [
+    "G-001"
+  ],
+  "acceptance_criteria": [
+    "The scanner accepts a root path and scans only Python and TypeScript/JavaScript source files within that path.",
+    "The scanner detects hardcoded prompt text embedded in Python and TypeScript/JavaScript source code, including multiline strings and template literals used as prompts.",
+    "Each detected prompt is emitted as a prompt record with a unique stable identifier, a non-empty name, the source file path, the starting line number of the prompt, and the enclosing function name when one can be determined.",
+    "Prompt records include the original prompt template text exactly as found in source, preserving internal whitespace and line breaks.",
+    "Prompt records include a variables array derived from the prompt text, deduplicated and ordered, for all detected placeholder forms: `{variable}`, `${variable}`, and `{{variable}}`.",
+    "Records are not emitted for source files that contain no prompt-like hardcoded text.",
+    "Records are not emitted for dynamic prompt values that cannot be resolved from literals or static string templates.",
+    "When the same prompt source is discovered more than once, the scanner does not create duplicate records for the same file/line/template combination.",
+    "The scanner output is deterministic for the same input tree and language filter.",
+    "The scanner handles both files with and without function context, setting functionName only when it can be inferred reliably.",
+    "The scanner respects an optional language filter so that scanning can be limited to Python or to TypeScript/JavaScript."
+  ],
+  "fix_attempts": 0,
+  "interfaces": [],
+  "verified_at": "2026-04-02T08:40:28.882435+00:00"
+}
