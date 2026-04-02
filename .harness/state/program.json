@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0",
+  "harness_version": "1.0",
+  "harness_id": "promptctl",
+  "product_name": "promptctl",
+  "service_type": "backend-api",
+  "mode": "build",
+  "version": "0.1.0-pre",
+  "current_phase": "intake",
+  "active_profiles": [
+    "NanoClaw",
+    "TinyClaw",
+    "NullClaw"
+  ],
+  "llm_tier_default": "T2",
+  "token_budget": {
+    "per_run_budget": 200000,
+    "per_milestone_budget": 80000,
+    "soft_warning_ratio": 0.8,
+    "hard_block_ratio": 1.2,
+    "requires_human_override_after": 1.2
+  },
+  "a2a": {
+    "enabled": true,
+    "active_agents": [
+      "claude-worker-1",
+      "codex-worker-1"
+    ],
+    "leader": "claude-worker-1"
+  },
+  "aop": {
+    "enabled": true,
+    "active_aspects": [
+      "security",
+      "clean-arch",
+      "observability"
+    ],
+    "optional_aspects": [
+      "resilience",
+      "api-contract",
+      "test-quality",
+      "performance",
+      "accessibility",
+      "i18n",
+      "compliance"
+    ]
+  },
+  "cron": {
+    "reconcile_enabled": true,
+    "watchdog_enabled": true,
+    "schedule": "*/30 * * * *",
+    "self_healing": true,
+    "escalation_channel": "github",
+    "alert_on_stuck_min": 60
+  },
+  "canonical_policies": {
+    "SPEC.md": "proposal_only",
+    "ROADMAP.md": "proposal_only",
+    "governance/CONSTITUTION.md": "proposal_only"
+  },
+  "pending_proposals": [],
+  "pending_human_validations": []
+}

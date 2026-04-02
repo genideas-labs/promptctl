@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "scanned_at": "2026-04-02T07:58:31.040446+00:00",
+  "language": "typescript",
+  "language_display": "TypeScript",
+  "manifest_file": "package.json",
+  "package_dirs": [],
+  "entry_points": {
+    "dev": "bun run src/index.ts"
+  },
+  "test_dir": "tests",
+  "test_framework": "vitest",
+  "frameworks": [],
+  "build_tool": "",
+  "package_manager": "npm",
+  "source_files_count": 0,
+  "project_tree": "package.json\nrequirements.md",
+  "dev_dependencies_source": "package.json"
+}

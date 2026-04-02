@@ -1,0 +1,15 @@
+{
+  "name": "promptctl",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "build": "tsc",
+    "test": "vitest"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5",
+    "vitest": "^2"
+  }
+}
