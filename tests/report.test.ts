@@ -249,6 +249,72 @@ describe("health reports", () => {
       source: "unavailable",
     });
   });
+
+  it("surfaces source/catalog drift as an out-of-sync health problem", () => {
+    const sourceCatalog = validateCatalog({
+      version: 1,
+      records: [
+        {
+          id: "P-001",
+          name: "Greeting Prompt",
+          version: "v1",
+          source: {
+            file: "src/prompts/greeting.ts",
+            line: 9,
+            functionName: "renderGreeting",
+          },
+          template: "Hello {name} and {date}",
+          variables: ["name", "date"],
+        },
+      ],
+    });
+
+    const catalog = validateCatalog({
+      version: 1,
+      records: [
+        {
+          id: "P-001",
+          name: "Greeting Prompt",
+          version: "v1",
+          source: {
+            file: "src/prompts/greeting.ts",
+            line: 9,
+            functionName: "renderGreeting",
+          },
+          template: "Hello {name}",
+          variables: ["name"],
+        },
+      ],
+    });
+
+    const report = buildHealthReport({
+      catalog,
+      sourceCatalog,
+      recentChangeLimit: 2,
+    });
+
+    const parsed = parseResponse(report);
+
+    expect(parsed.kind).toBe("health");
+    expect(parsed.payload.status).toBe("warn");
+    expect(parsed.payload.sourceSync).toMatchObject({
+      source: "provided",
+      status: "out_of_sync",
+      sourcePromptCount: 1,
+      catalogPromptCount: 1,
+      matchedPromptCount: 1,
+      changedPromptCount: 1,
+      addedPromptCount: 0,
+      removedPromptCount: 0,
+    });
+    expect(parsed.payload.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "OUT_OF_SYNC",
+        }),
+      ]),
+    );
+  });
 });
 
 describe("drift reports", () => {

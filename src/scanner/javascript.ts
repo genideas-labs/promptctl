@@ -271,6 +271,7 @@ function createCandidate(
   filePath: string,
   sourceFile: ts.SourceFile,
   expression: ts.Expression,
+  bindingName?: string,
 ): CandidateEntry | undefined {
   const template = renderStandalonePromptExpression(expression, sourceFile);
   if (template === undefined || template.trim().length === 0) {
@@ -285,6 +286,7 @@ function createCandidate(
     file: filePath,
     line,
     functionName,
+    bindingName: bindingName?.trim(),
     template,
     start: startNode.getStart(sourceFile),
   };
@@ -297,32 +299,32 @@ function visitNode(
   candidates: CandidateEntry[],
 ): void {
   if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && isPromptLikeName(node.name.text)) {
-    const candidate = createCandidate(filePath, sourceFile, node.initializer);
+    const candidate = createCandidate(filePath, sourceFile, node.initializer, node.name.text);
     if (candidate !== undefined) {
       candidates.push(candidate);
     }
   } else if (ts.isPropertyAssignment(node) && node.initializer !== undefined) {
     const propertyName = getPropertyNameText(node.name, sourceFile);
     if (propertyName !== undefined && isPromptLikeName(propertyName)) {
-      const candidate = createCandidate(filePath, sourceFile, node.initializer);
+      const candidate = createCandidate(filePath, sourceFile, node.initializer, propertyName);
       if (candidate !== undefined) {
         candidates.push(candidate);
       }
     }
   } else if (ts.isPropertyDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && isPromptLikeName(node.name.text)) {
-    const candidate = createCandidate(filePath, sourceFile, node.initializer);
+    const candidate = createCandidate(filePath, sourceFile, node.initializer, node.name.text);
     if (candidate !== undefined) {
       candidates.push(candidate);
     }
   } else if (ts.isParameter(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && isPromptLikeName(node.name.text)) {
-    const candidate = createCandidate(filePath, sourceFile, node.initializer);
+    const candidate = createCandidate(filePath, sourceFile, node.initializer, node.name.text);
     if (candidate !== undefined) {
       candidates.push(candidate);
     }
   } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
     const targetName = getAssignmentTargetName(node.left, sourceFile);
     if (targetName !== undefined && isPromptLikeName(targetName)) {
-      const candidate = createCandidate(filePath, sourceFile, node.right);
+      const candidate = createCandidate(filePath, sourceFile, node.right, targetName);
       if (candidate !== undefined) {
         candidates.push(candidate);
       }
@@ -368,6 +370,7 @@ export function scanJavaScriptSource(filePath: string, sourceText: string): Prom
       file: candidate.file,
       line: candidate.line,
       functionName: candidate.functionName,
+      bindingName: candidate.bindingName,
       template: candidate.template,
     });
   }

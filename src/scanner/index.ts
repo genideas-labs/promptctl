@@ -1,6 +1,4 @@
 // @ts-ignore - Node typings are not included in the scaffold tsconfig.
-import { createHash } from "node:crypto";
-// @ts-ignore - Node typings are not included in the scaffold tsconfig.
 import { readFile, readdir, stat } from "node:fs/promises";
 // @ts-ignore - Node typings are not included in the scaffold tsconfig.
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
@@ -19,12 +17,14 @@ export type ScanLanguage = "python" | "javascript" | "typescript" | "js" | "ts";
 
 export interface ScanOptions {
   language?: ScanLanguage;
+  existingCatalog?: Catalog;
 }
 
 export interface PromptCandidate {
   file: string;
   line: number;
   functionName?: string;
+  bindingName?: string;
   template: string;
 }
 
@@ -132,35 +132,115 @@ function derivePromptName(relativeFilePath: string, line: number, functionName?:
   return `${fileStem}:${line}`;
 }
 
-function buildPromptId(relativeFilePath: string, line: number, template: string): string {
-  const digest = createHash("sha1")
-    .update(relativeFilePath)
-    .update("\0")
-    .update(String(line))
-    .update("\0")
-    .update(template)
-    .digest("hex")
-    .slice(0, 12);
+function buildPromptId(sequence: number): string {
+  if (!Number.isInteger(sequence) || sequence <= 0) {
+    throw new TypeError("Prompt id sequence must be a positive integer.");
+  }
 
-  return `P-${relativeFilePath}:${line}:${digest}`;
+  return `P-${String(sequence).padStart(3, "0")}`;
 }
 
-function buildPromptRecord(basePath: string, candidate: PromptCandidate): PromptRecord {
+function normalizePromptAnchor(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (trimmed === undefined || trimmed.length === 0) {
+    return undefined;
+  }
+
+  return trimmed;
+}
+
+function createPromptSourceKey(
+  relativeFilePath: string,
+  functionName: string | undefined,
+  bindingName: string | undefined,
+): string {
+  return `${relativeFilePath}\u0000${functionName ?? ""}\u0000${bindingName ?? ""}`;
+}
+
+function buildPromptIdAllocator(basePath: string, existingCatalog?: Catalog): (candidate: PromptCandidate) => string {
+  const idsBySourceKey = new Map<string, string[]>();
+  const usedIds = new Set<string>();
+  let nextSequence = 1;
+
+  if (existingCatalog !== undefined) {
+    for (const record of existingCatalog.records) {
+      const relativeFilePath = normalizeRelativePath(basePath, record.source.file);
+      const source = record.source as PromptRecord["source"] & { bindingName?: string };
+      const functionName = normalizePromptAnchor(source.functionName);
+      const bindingName = normalizePromptAnchor(source.bindingName);
+      const sourceKey = createPromptSourceKey(relativeFilePath, functionName, bindingName);
+      const id = record.id.trim();
+      if (id.length === 0) {
+        continue;
+      }
+
+      const bucket = idsBySourceKey.get(sourceKey);
+      if (bucket === undefined) {
+        idsBySourceKey.set(sourceKey, [id]);
+      } else {
+        bucket.push(id);
+      }
+
+      usedIds.add(id);
+    }
+
+    for (const bucket of idsBySourceKey.values()) {
+      bucket.sort(compareText);
+    }
+  }
+
+  function allocateFreshId(): string {
+    let candidateId = buildPromptId(nextSequence);
+    while (usedIds.has(candidateId)) {
+      nextSequence += 1;
+      candidateId = buildPromptId(nextSequence);
+    }
+
+    usedIds.add(candidateId);
+    nextSequence += 1;
+    return candidateId;
+  }
+
+  return (candidate: PromptCandidate) => {
+    const relativeFilePath = normalizeRelativePath(basePath, candidate.file);
+    const functionName = normalizePromptAnchor(candidate.functionName);
+    const bindingName = normalizePromptAnchor(candidate.bindingName);
+    const sourceKey = createPromptSourceKey(relativeFilePath, functionName, bindingName);
+    const bucket = idsBySourceKey.get(sourceKey);
+
+    if (bucket !== undefined) {
+      const existingId = bucket.shift();
+      if (existingId !== undefined) {
+        usedIds.add(existingId);
+        return existingId;
+      }
+    }
+
+    return allocateFreshId();
+  };
+}
+
+function buildPromptRecord(basePath: string, candidate: PromptCandidate, id: string): PromptRecord {
   const relativeFilePath = normalizeRelativePath(basePath, candidate.file);
   const functionName = candidate.functionName?.trim();
+  const bindingName = normalizePromptAnchor(candidate.bindingName);
   const template = candidate.template;
+  const source: PromptRecord["source"] & { bindingName?: string } = {
+    file: relativeFilePath,
+    line: candidate.line,
+    ...(functionName !== undefined && functionName.length > 0
+      ? { functionName }
+      : {}),
+    ...(bindingName !== undefined
+      ? { bindingName }
+      : {}),
+  };
 
   return {
-    id: buildPromptId(relativeFilePath, candidate.line, template),
+    id,
     name: derivePromptName(relativeFilePath, candidate.line, functionName),
     version: "v1",
-    source: {
-      file: relativeFilePath,
-      line: candidate.line,
-      ...(functionName !== undefined && functionName.length > 0
-        ? { functionName }
-        : {}),
-    },
+    source,
     template,
     variables: extractPromptVariables(template),
   };
@@ -201,9 +281,10 @@ function compareCandidates(left: PromptCandidate, right: PromptCandidate, basePa
 
   return (
     compareText(leftPath, rightPath) ||
+    compareText(left.functionName ?? "", right.functionName ?? "") ||
+    compareText(left.bindingName ?? "", right.bindingName ?? "") ||
     left.line - right.line ||
-    compareText(left.template, right.template) ||
-    compareText(left.functionName ?? "", right.functionName ?? "")
+    compareText(left.template, right.template)
   );
 }
 
@@ -253,6 +334,7 @@ export async function scanPromptSources(rootPath: string, options?: ScanOptions)
   }
 
   candidates.sort((left, right) => compareCandidates(left, right, basePath));
+  const assignPromptId = buildPromptIdAllocator(basePath, options?.existingCatalog);
 
   const seen = new Set<string>();
   const records: PromptRecord[] = [];
@@ -266,7 +348,7 @@ export async function scanPromptSources(rootPath: string, options?: ScanOptions)
     }
 
     seen.add(dedupeKey);
-    records.push(buildPromptRecord(basePath, candidate));
+    records.push(buildPromptRecord(basePath, candidate, assignPromptId(candidate)));
   }
 
   if (records.length === 0) {

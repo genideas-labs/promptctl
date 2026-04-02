@@ -5,6 +5,7 @@ import {
   type JsonHealthProblem,
   type JsonHealthResponse,
 } from "../output/json.js";
+import { buildDriftReport, type DriftReportPayload, type DriftSummary } from "./drift.js";
 import { diffPromptVersions, type PromptVersionDiffSummary } from "../versioning/diff.js";
 import { getCurrentPromptVersion, normalizeVersionHistory } from "../versioning/history.js";
 
@@ -18,6 +19,7 @@ export interface HealthCoverageInput {
 
 export interface HealthReportInput {
   catalog: Catalog;
+  sourceCatalog?: Catalog;
   checkedAt?: string;
   recentChangeLimit?: number;
   coverage?: HealthCoverageInput;
@@ -46,6 +48,21 @@ export interface HealthCoveragePayload {
   coveragePercent?: number;
 }
 
+export interface HealthSourceSyncPayload {
+  source: "provided" | "unavailable";
+  status?: "synced" | "out_of_sync";
+  sourcePromptCount?: number;
+  catalogPromptCount?: number;
+  uniqueSourcePromptCount?: number;
+  uniqueCatalogPromptCount?: number;
+  matchedPromptCount?: number;
+  addedPromptCount?: number;
+  removedPromptCount?: number;
+  changedPromptCount?: number;
+  duplicateSourceCount?: number;
+  duplicateCatalogCount?: number;
+}
+
 export interface HealthReportPayload extends JsonHealthPayload {
   checkedAt?: string;
   totalPromptCount: number;
@@ -53,6 +70,7 @@ export interface HealthReportPayload extends JsonHealthPayload {
   recentChangeWindow: number;
   recentChanges: HealthRecentChange[];
   coverage: HealthCoveragePayload;
+  sourceSync: HealthSourceSyncPayload;
 }
 
 const RECENT_CHANGE_FIELDS: readonly (keyof PromptVersionDiffSummary["added"])[] = [
@@ -132,6 +150,66 @@ function normalizeCoverageInput(coverage: HealthCoverageInput | undefined): Heal
     coveredPromptCount: coverage.coveredPromptCount,
     totalPromptCount: coverage.totalPromptCount,
     ...(coveragePercent !== undefined ? { coveragePercent } : {}),
+  };
+}
+
+function hasDrift(summary: DriftSummary): boolean {
+  return (
+    summary.addedPromptCount > 0 ||
+    summary.removedPromptCount > 0 ||
+    summary.changedPromptCount > 0 ||
+    summary.duplicateSourceCount > 0 ||
+    summary.duplicateCatalogCount > 0
+  );
+}
+
+function buildSourceSyncPayload(summary: DriftSummary | undefined): HealthSourceSyncPayload {
+  if (summary === undefined) {
+    return {
+      source: "unavailable",
+    };
+  }
+
+  return {
+    source: "provided",
+    status: hasDrift(summary) ? "out_of_sync" : "synced",
+    sourcePromptCount: summary.sourcePromptCount,
+    catalogPromptCount: summary.catalogPromptCount,
+    uniqueSourcePromptCount: summary.uniqueSourcePromptCount,
+    uniqueCatalogPromptCount: summary.uniqueCatalogPromptCount,
+    matchedPromptCount: summary.matchedPromptCount,
+    addedPromptCount: summary.addedPromptCount,
+    removedPromptCount: summary.removedPromptCount,
+    changedPromptCount: summary.changedPromptCount,
+    duplicateSourceCount: summary.duplicateSourceCount,
+    duplicateCatalogCount: summary.duplicateCatalogCount,
+  };
+}
+
+function buildSourceSyncProblem(summary: DriftSummary): JsonHealthProblem {
+  const details: string[] = [];
+  if (summary.addedPromptCount > 0) {
+    details.push(`${summary.addedPromptCount} added`);
+  }
+  if (summary.removedPromptCount > 0) {
+    details.push(`${summary.removedPromptCount} removed`);
+  }
+  if (summary.changedPromptCount > 0) {
+    details.push(`${summary.changedPromptCount} changed`);
+  }
+  if (summary.duplicateSourceCount > 0) {
+    details.push(`${summary.duplicateSourceCount} duplicate source`);
+  }
+  if (summary.duplicateCatalogCount > 0) {
+    details.push(`${summary.duplicateCatalogCount} duplicate catalog`);
+  }
+
+  return {
+    code: "OUT_OF_SYNC",
+    message:
+      details.length > 0
+        ? `Source code and catalog are out of sync: ${details.join(", ")}.`
+        : "Source code and catalog are out of sync.",
   };
 }
 
@@ -302,9 +380,20 @@ function deriveHealthStatus(problems: JsonHealthProblem[]): "healthy" | "warn" {
 
 export function buildHealthReport(input: HealthReportInput): JsonHealthResponse {
   const catalog = validateCatalog(input.catalog);
+  const sourceCatalog = input.sourceCatalog !== undefined ? validateCatalog(input.sourceCatalog) : undefined;
   const totalPromptCount = catalog.records.length;
   const recentChangeWindow = normalizeRecentChangeLimit(input.recentChangeLimit);
+  const sourceSyncSummary: DriftSummary | undefined =
+    sourceCatalog !== undefined
+      ? (buildDriftReport({
+          sourceCatalog,
+          catalog,
+        }).payload as DriftReportPayload).summary
+      : undefined;
   const problems = buildHealthProblems(totalPromptCount);
+  if (sourceSyncSummary !== undefined && hasDrift(sourceSyncSummary)) {
+    problems.push(buildSourceSyncProblem(sourceSyncSummary));
+  }
   const coverage = normalizeCoverageInput(input.coverage);
 
   return createHealthResponse({
@@ -315,6 +404,7 @@ export function buildHealthReport(input: HealthReportInput): JsonHealthResponse 
     recentChangeWindow,
     recentChanges: collectRecentChanges(catalog.records, recentChangeWindow),
     coverage,
+    sourceSync: buildSourceSyncPayload(sourceSyncSummary),
     ...(input.checkedAt !== undefined ? { checkedAt: input.checkedAt } : {}),
   });
 }

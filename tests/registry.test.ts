@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -424,12 +424,9 @@ describe("registry list, show, and tag commands", () => {
       command: "diff",
       identifier: "P-003",
     });
-    expect(parseRegistryCommand(["test", "--all", "--tag", "production", "--update-snapshot"])).toMatchObject({
-      command: "test",
-      all: true,
-      tag: "production",
-      updateSnapshot: true,
-    });
+    expect(() =>
+      parseRegistryCommand(["test", "--all", "--tag", "production", "--update-snapshot"]),
+    ).toThrow(/--all.*--tag/i);
     expect(parseRegistryCommand(["report", "--format", "json"])).toMatchObject({
       command: "report",
       format: "json",
@@ -486,5 +483,79 @@ describe("registry list, show, and tag commands", () => {
         ],
       },
     });
+  });
+
+  it("reports source/catalog drift through the CLI entrypoint", async () => {
+    const directory = await makeTempDir();
+    const catalogDirectory = join(directory, ".promptctl");
+    const catalogPath = join(catalogDirectory, "catalog.json");
+
+    await mkdir(catalogDirectory, { recursive: true });
+    await writeFile(
+      join(directory, "greeting.ts"),
+      [
+        "function systemPrompt() {",
+        '  const prompt = "Hello {name} and {date}";',
+        "  return prompt;",
+        "}",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const catalog = validateCatalog({
+      version: 1,
+      records: [
+        {
+          id: "P-001",
+          name: "systemPrompt",
+          version: "v1",
+          source: {
+            file: "greeting.ts",
+            line: 2,
+            functionName: "systemPrompt",
+          },
+          template: "Hello {name}",
+          variables: ["name"],
+        },
+      ],
+    });
+
+    await writeCatalogFixture(catalogPath, catalog);
+
+    const reportOutput = await captureStdout(async () => {
+      await main(["report", "--catalog", catalogPath, "--format", "json"]);
+    });
+
+    const parsed = JSON.parse(reportOutput) as {
+      kind: string;
+      payload: {
+        status: string;
+        sourceSync: {
+          source: string;
+          status?: string;
+          changedPromptCount?: number;
+          addedPromptCount?: number;
+          removedPromptCount?: number;
+        };
+        problems: Array<{ code: string; message: string }>;
+      };
+    };
+
+    expect(parsed.kind).toBe("health");
+    expect(parsed.payload.status).toBe("warn");
+    expect(parsed.payload.sourceSync).toMatchObject({
+      source: "provided",
+      status: "out_of_sync",
+      changedPromptCount: 1,
+      addedPromptCount: 0,
+      removedPromptCount: 0,
+    });
+    expect(parsed.payload.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "OUT_OF_SYNC",
+        }),
+      ]),
+    );
   });
 });

@@ -570,6 +570,7 @@ function buildCandidateFromLiteral(
   filePath: string,
   sourceText: string,
   literal: ParsedLiteral,
+  bindingName?: string,
 ): PromptCandidate | undefined {
   if (literal.text.trim().length === 0) {
     return undefined;
@@ -580,6 +581,7 @@ function buildCandidateFromLiteral(
     file: filePath,
     line: literal.startLine,
     functionName,
+    bindingName: bindingName?.trim(),
     template: literal.text,
   };
 }
@@ -588,6 +590,7 @@ function readPromptCandidateAfterKeyword(
   sourceText: string,
   filePath: string,
   cursor: Cursor,
+  bindingName: string,
 ): PromptCandidate | undefined {
   const afterTrivia = skipTrivia(sourceText, cursor);
   const operator = sourceText[afterTrivia.index];
@@ -654,6 +657,7 @@ function readPromptCandidateAfterKeyword(
       endLine: current.line,
       startLine: literalStartLine,
     },
+    bindingName,
   );
 }
 
@@ -689,7 +693,7 @@ export function scanPythonSource(filePath: string, sourceText: string): PromptCa
         const candidate = readPromptCandidateAfterKeyword(sourceText, filePath, {
           index: identifier.endIndex,
           line: cursor.line,
-        });
+        }, identifier.text);
         if (candidate !== undefined && candidate.template.trim().length > 0) {
           candidates.push(candidate);
         }

@@ -86,7 +86,7 @@ describe("scanPromptSources", () => {
     expect(typescriptRecord).toBeDefined();
 
     expect(pythonRecord).toMatchObject({
-      id: expect.stringMatching(/^P-python\.py:2:[0-9a-f]{12}$/),
+      id: "P-003",
       name: "build_prompt",
       version: "v1",
       source: {
@@ -99,7 +99,7 @@ describe("scanPromptSources", () => {
     });
 
     expect(javascriptRecord).toMatchObject({
-      id: expect.stringMatching(/^P-javascript\.js:1:[0-9a-f]{12}$/),
+      id: "P-001",
       name: "javascript:1",
       version: "v1",
       source: {
@@ -112,7 +112,7 @@ describe("scanPromptSources", () => {
     expect(javascriptRecord?.source.functionName).toBeUndefined();
 
     expect(typescriptRecord).toMatchObject({
-      id: expect.stringMatching(/^P-nested\/ts\/render\.ts:2:[0-9a-f]{12}$/),
+      id: "P-002",
       name: "renderPrompt",
       version: "v1",
       source: {
@@ -197,6 +197,51 @@ describe("scanPromptSources", () => {
     expect(pythonOnly.records.map((record) => record.source.file)).toEqual(["only-python.py"]);
     expect(javascriptOnly.records.map((record) => record.source.file)).toEqual(["dup.js"]);
     expect(typescriptOnly.records.map((record) => record.source.file)).toEqual(["nested/render.ts"]);
+  });
+
+  it("reuses the same prompt id on rescans when the prompt anchor stays the same", async () => {
+    const rootDirectory = await makeTempDir();
+
+    await writeFixture(
+      rootDirectory,
+      "rescan.ts",
+      'export const systemPrompt = "Hello {name}";',
+    );
+
+    const initial = await scanPromptSources(rootDirectory);
+    expect(initial.records).toHaveLength(1);
+    expect(initial.records[0]).toMatchObject({
+      id: "P-001",
+      source: {
+        file: "rescan.ts",
+        line: 1,
+        bindingName: "systemPrompt",
+      },
+      template: "Hello {name}",
+    });
+
+    await writeFixture(
+      rootDirectory,
+      "rescan.ts",
+      [
+        "",
+        'export const systemPrompt = "Hello {name} and {date}";',
+      ].join("\n"),
+    );
+
+    const rescanned = await scanPromptSources(rootDirectory, { existingCatalog: initial });
+
+    expect(rescanned.records).toHaveLength(1);
+    expect(rescanned.records[0]).toMatchObject({
+      id: "P-001",
+      source: {
+        file: "rescan.ts",
+        line: 2,
+        bindingName: "systemPrompt",
+      },
+      template: "Hello {name} and {date}",
+      variables: ["name", "date"],
+    });
   });
 
   it("throws when the scan root does not exist", async () => {

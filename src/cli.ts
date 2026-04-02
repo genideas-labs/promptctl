@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 // @ts-ignore - Node typings are not included in the scaffold tsconfig.
 import { tmpdir } from "node:os";
 // @ts-ignore - Node typings are not included in the scaffold tsconfig.
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import {
   DEFAULT_CATALOG_RELATIVE_PATH,
@@ -353,16 +353,21 @@ function parseTestCommand(args: string[]): TestCommand {
   }
 
   const all = getBooleanOption(options, "--all");
+  const tag = getStringOption(options, "--tag");
+
   if (all && positionals.length === 1) {
     throw new RegistryCommandParseError("The test command does not accept an identifier when --all is present.");
   }
 
-  if (!all && positionals.length === 0 && getStringOption(options, "--tag") === undefined) {
+  if (all && tag !== undefined) {
+    throw new RegistryCommandParseError("The test command does not allow --all together with --tag.");
+  }
+
+  if (!all && positionals.length === 0 && tag === undefined) {
     throw new RegistryCommandParseError("The test command requires an identifier, --all, or --tag.");
   }
 
   const catalogPath = getStringOption(options, "--catalog");
-  const tag = getStringOption(options, "--tag");
   const updateSnapshot = getBooleanOption(options, "--update-snapshot");
 
   return {
@@ -461,6 +466,29 @@ function formatHealthReportText(report: JsonHealthResponse): string {
       : "unavailable";
   lines.push(`coverage: ${coverage}`);
 
+  if (payload.sourceSync.source === "provided") {
+    const status = payload.sourceSync.status === "out_of_sync" ? "out of sync" : "synced";
+    const syncDetails = [
+      payload.sourceSync.sourcePromptCount !== undefined ? `source prompts: ${payload.sourceSync.sourcePromptCount}` : undefined,
+      payload.sourceSync.catalogPromptCount !== undefined ? `catalog prompts: ${payload.sourceSync.catalogPromptCount}` : undefined,
+      payload.sourceSync.matchedPromptCount !== undefined ? `matched: ${payload.sourceSync.matchedPromptCount}` : undefined,
+      payload.sourceSync.addedPromptCount !== undefined ? `added: ${payload.sourceSync.addedPromptCount}` : undefined,
+      payload.sourceSync.removedPromptCount !== undefined ? `removed: ${payload.sourceSync.removedPromptCount}` : undefined,
+      payload.sourceSync.changedPromptCount !== undefined ? `changed: ${payload.sourceSync.changedPromptCount}` : undefined,
+      payload.sourceSync.duplicateSourceCount !== undefined
+        ? `duplicate source: ${payload.sourceSync.duplicateSourceCount}`
+        : undefined,
+      payload.sourceSync.duplicateCatalogCount !== undefined
+        ? `duplicate catalog: ${payload.sourceSync.duplicateCatalogCount}`
+        : undefined,
+    ]
+      .filter((entry): entry is string => entry !== undefined)
+      .join(", ");
+    lines.push(`source sync: ${status}${syncDetails.length > 0 ? ` (${syncDetails})` : ""}`);
+  } else {
+    lines.push("source sync: unavailable");
+  }
+
   if (payload.problems.length > 0) {
     lines.push("problems:");
     for (const problem of payload.problems) {
@@ -488,6 +516,17 @@ function writeTextOutput(text: string): void {
 
 function resolveRegressionBaseDirectory(catalogPath?: string): string {
   return dirname(resolve(catalogPath ?? DEFAULT_CATALOG_RELATIVE_PATH));
+}
+
+function resolveReportSourceRoot(catalogPath?: string): string {
+  const resolvedCatalogPath = resolve(catalogPath ?? DEFAULT_CATALOG_RELATIVE_PATH);
+  const catalogDirectory = dirname(resolvedCatalogPath);
+
+  if (basename(catalogDirectory) === ".promptctl") {
+    return dirname(catalogDirectory);
+  }
+
+  return catalogDirectory;
 }
 
 function isMissingFileError(error: unknown): boolean {
@@ -775,11 +814,13 @@ async function runTagCommand(command: RegistryTagCommand): Promise<void> {
 }
 
 async function runScanCommand(command: ScanCommand): Promise<void> {
-  const catalog = await scanPromptSources(
-    command.path,
-    command.language !== undefined ? { language: command.language } : undefined,
-  );
   const outputPath = command.catalogPath ?? join(command.path, DEFAULT_CATALOG_RELATIVE_PATH);
+  const existingCatalog = await loadCatalog(outputPath);
+  const scanOptions =
+    command.language !== undefined
+      ? { language: command.language, existingCatalog }
+      : { existingCatalog };
+  const catalog = await scanPromptSources(command.path, scanOptions);
   await saveCatalog(catalog, outputPath);
   await writeJson(createListResponse(catalog));
 }
@@ -900,7 +941,12 @@ async function runTestCommand(command: TestCommand): Promise<void> {
 
 async function runReportCommand(command: ReportCommand): Promise<void> {
   const catalog = await loadCatalog(command.catalogPath);
-  const report = buildHealthReport({ catalog });
+  const sourceRoot = resolveReportSourceRoot(command.catalogPath);
+  const sourceCatalog = await scanPromptSources(sourceRoot);
+  const report = buildHealthReport({
+    catalog,
+    sourceCatalog,
+  });
 
   if (command.format === "json") {
     await writeJson(report);

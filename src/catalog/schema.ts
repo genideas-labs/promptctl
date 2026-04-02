@@ -142,7 +142,8 @@ function normalizePromptSource(value: unknown): PromptSource {
   const line = normalizePositiveInteger(value.line, "source.line");
   const functionName = normalizeOptionalIdentifier(value.functionName, "source.functionName");
 
-  const source: PromptSource = {
+  const source: PromptSource & Record<string, unknown> = {
+    ...value,
     file,
     line,
   };
